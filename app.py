@@ -139,7 +139,7 @@ class Handler(BaseHTTPRequestHandler):
             if len(repo) > 300:
                 self._json(400, {"error": "仓库名太长"})
                 return
-            sort_mode = str(body.get("sort") or "balanced").strip()
+            sort_mode = str(body.get("sort") or "relevance").strip()
             try:
                 result = run_similar(repo, self.config, sort_mode=sort_mode)
             except ValueError as exc:
@@ -166,7 +166,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         use_ai = bool(body.get("use_ai", True))
         extra_keywords = str(body.get("extra_keywords") or "")
-        sort_mode = str(body.get("sort") or "balanced").strip()
+        sort_mode = str(body.get("sort") or "relevance").strip()
         try:
             result = run_search(
                 query,

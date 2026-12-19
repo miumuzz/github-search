@@ -98,13 +98,20 @@ async function loadStatus() {
     if (sortModeEl && Array.isArray(s.sort_modes) && s.sort_modes.length) {
       let savedSort = null;
       try { savedSort = localStorage.getItem('github_search_sort'); } catch (err) {}
+      if (savedSort === 'balanced') savedSort = 'relevance';
+      if (savedSort === 'recent') savedSort = 'updated';
       const current = savedSort || sortModeEl.value;
       sortModeEl.replaceChildren();
       for (const mode of s.sort_modes) {
         sortModeEl.appendChild(new Option(mode.label, mode.id));
       }
-      if (s.sort_modes.some((mode) => mode.id === current)) {
+      const ids = s.sort_modes.map((mode) => mode.id);
+      if (ids.includes(current)) {
         sortModeEl.value = current;
+      } else if (ids.includes('relevance')) {
+        sortModeEl.value = 'relevance';
+      } else {
+        sortModeEl.selectedIndex = 0;
       }
     }
     return s;
@@ -412,7 +419,7 @@ function renderAi(result) {
   const head = el('div', 'ai-head');
   const labels = { match: 'AI 判定：匹配', maybe: 'AI 判定：可能匹配', reject: 'AI 判定：不匹配' };
   head.appendChild(el('span', 'verdict ' + ai.verdict, labels[ai.verdict] || ('AI 判定：' + ai.verdict)));
-  head.appendChild(el('span', '', 'AI 分：' + ai.score));
+  head.appendChild(el('span', '', 'AI 推荐分：' + ai.score));
   box.appendChild(head);
   if (ai.reason) box.appendChild(el('div', '', ai.reason));
   if (ai.evidence) {
@@ -482,9 +489,6 @@ function renderCard(result, mode) {
         dims.appendChild(el('span', '', label + ' ' + Math.round(Number(result.dimensions[key]))));
       }
     }
-    if (result.score !== undefined && result.score !== null) {
-      dims.appendChild(el('span', 'sort-score', '排序分 ' + Number(result.score).toFixed(1)));
-    }
     card.appendChild(dims);
   }
 
@@ -552,7 +556,7 @@ function renderResult(data) {
       '查询「' + data.query + '」 · 候选 ' + (stats.candidates || 0) +
       ' · 抓到 README ' + (stats.readme_fetched || 0) +
       ' · 用时 ' + ((stats.elapsed_ms || 0) / 1000).toFixed(1) + 's' +
-      ' · AI ' + (stats.ai_used ? '已验收' : '未使用') +
+      ' · AI 验收：' + (stats.ai_used ? '已执行' : '未执行') +
       (stats.sort_label ? ' · 排序：' + stats.sort_label : '')));
   }
 

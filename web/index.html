@@ -34,13 +34,13 @@
     <form id="search-form">
       <textarea id="query" rows="2" placeholder="例如：找开源的免费音乐播放器" autocomplete="off" spellcheck="false"></textarea>
       <div class="row">
-        <label class="check"><input type="checkbox" id="use-ai" checked> 用 AI 扩展查询与验收</label>
+        <label class="check"><input type="checkbox" id="use-ai" checked> 用 AI 扩展查询（AI 推荐排序时验收）</label>
         <label class="sort-control">排序
           <select id="sort-mode" aria-label="排序方式">
-            <option value="balanced">综合排序</option>
-            <option value="relevance">相关度最高</option>
-            <option value="stars">Star 加权</option>
-            <option value="recent">最近更新优先</option>
+            <option value="ai">AI 推荐</option>
+            <option value="relevance" selected>相关度</option>
+            <option value="stars">Star 数</option>
+            <option value="updated">更新时间</option>
           </select>
         </label>
         <details class="extra">

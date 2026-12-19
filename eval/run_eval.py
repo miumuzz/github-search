@@ -22,7 +22,7 @@ from core.config import Config  # noqa: E402
 from core.search import run_search  # noqa: E402
 
 
-def evaluate_query(spec: dict, config: Config, use_ai: bool, sort_mode: str = "balanced") -> dict:
+def evaluate_query(spec: dict, config: Config, use_ai: bool, sort_mode: str = "relevance") -> dict:
     started = time.time()
     result = run_search(spec["query"], config, use_ai=use_ai, sort_mode=sort_mode)
     ranked = [item["full_name"].lower() for item in result["results"]]
@@ -46,7 +46,7 @@ def evaluate_query(spec: dict, config: Config, use_ai: bool, sort_mode: str = "b
         "first_anchor_rank": first_rank,
         "anchor_ranks": ranks,
         "top20": [
-            {"rank": item["rank"], "full_name": item["full_name"], "score": item["score"]}
+            {"rank": item["rank"], "full_name": item["full_name"], "relevance": item.get("relevance_score")}
             for item in result["results"]
         ],
         "warnings": result["warnings"],
@@ -59,7 +59,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Run gold-set evaluation")
     parser.add_argument("--queries", default=str(Path(__file__).parent / "queries.json"))
     parser.add_argument("--no-ai", action="store_true", help="skip LLM, use rules only")
-    parser.add_argument("--sort", default="balanced", help="balanced / relevance / stars / recent")
+    parser.add_argument("--sort", default="relevance", help="ai / relevance / stars / updated")
     parser.add_argument("--only", default="", help="evaluate only this query id")
     parser.add_argument("--out", default="", help="report path (default: eval/reports/eval-<timestamp>.json)")
     args = parser.parse_args()

@@ -9,7 +9,13 @@ from .embeddings import EmbeddingClient, cosine
 from .github import GitHubClient, GitHubError, RateLimitError
 from .llm import LLMClient
 from .query import add_extra_keywords, build_lanes, build_profile
-from .ranking import normalize_sort_mode, score_repo, sort_label
+from .ranking import (
+    normalize_sort_mode,
+    score_repo,
+    sort_key_for_repo,
+    sort_label,
+    sort_results,
+)
 from .textutil import clean_readme, readme_excerpt
 
 
@@ -47,10 +53,10 @@ def run_search(
     config: Config | None = None,
     use_ai: bool = True,
     extra_keywords: str = "",
-    sort_mode: str = "balanced",
+    sort_mode: str = "relevance",
 ) -> dict:
     config = config or Config.from_env()
-    sort_mode = normalize_sort_mode(sort_mode)
+    requested_sort = normalize_sort_mode(sort_mode)
     started = time.time()
     query = (query or "").strip()
     if not query:
@@ -65,6 +71,15 @@ def run_search(
         warnings.append("未配置模型：只使用规则查询与规则排序，召回质量有限。")
     if not use_ai:
         warnings.append("已关闭 AI：只使用规则查询与规则排序。")
+
+    effective_sort = requested_sort
+    if requested_sort == "ai" and llm is None:
+        effective_sort = "relevance"
+        if use_ai:
+            warnings.append("AI 推荐需要可用的聊天模型（当前未配置）；已按相关度排序。")
+        else:
+            warnings.append("AI 推荐需要启用「用 AI」并配置聊天模型；已按相关度排序。")
+    pre_mode = "relevance" if effective_sort == "ai" else effective_sort
 
     profile, profile_warnings = build_profile(query, llm)
     warnings.extend(profile_warnings)
@@ -137,8 +152,9 @@ def run_search(
                 "readme_fetched": 0,
                 "ai_used": False,
                 "embedding_used": False,
-                "sort_mode": sort_mode,
-                "sort_label": sort_label(sort_mode),
+                "sort_mode": effective_sort,
+                "sort_label": sort_label(effective_sort),
+                "sort_requested": requested_sort,
                 "elapsed_ms": int((time.time() - started) * 1000),
             },
         }
@@ -148,8 +164,8 @@ def run_search(
             pass
         return result
 
-    # 预排序：名称/描述/topics/元数据 + RRF；决定给哪些仓库抓 README
-    pre: list[tuple[float, dict]] = []
+    # 预排序：按所选排序的主指标决定给哪些仓库抓 README（AI 推荐用相关度预筛）
+    pre: list[tuple[dict, dict]] = []
     for repo in candidates.values():
         scored = score_repo(
             profile,
@@ -157,19 +173,20 @@ def run_search(
             readme="",
             readme_found=False,
             rrf_norm=repo.get("rrf_norm", 0.0),
-            sort_mode=sort_mode,
+            semantic=repo.get("semantic"),
+            semantic_weight=config.embedding_weight,
         )
-        pre.append((scored["score"], repo))
-    pre.sort(key=lambda pair: pair[0], reverse=True)
+        pre.append((repo, scored))
+    pre.sort(key=lambda pair: sort_key_for_repo(pair[0], pair[1]["relevance_score"], pre_mode))
     semantic_used = False
     if embedder is not None and pre:
         pool_n = min(len(pre), max(config.readme_top, config.embedding_top))
         pool = pre[:pool_n]
         try:
-            vectors = embedder.embed([query] + [_repo_text(repo) for _, repo in pool])
+            vectors = embedder.embed([query] + [_repo_text(repo) for repo, _ in pool])
             query_vector = vectors[0]
-            adjusted: list[tuple[float, dict]] = []
-            for (_, repo), vector in zip(pool, vectors[1:]):
+            adjusted: list[tuple[dict, dict]] = []
+            for (repo, _), vector in zip(pool, vectors[1:]):
                 semantic = max(0.0, min(1.0, cosine(query_vector, vector))) * 100.0
                 repo["semantic"] = round(semantic, 1)
                 scored = score_repo(
@@ -180,14 +197,16 @@ def run_search(
                     rrf_norm=repo.get("rrf_norm", 0.0),
                     semantic=repo["semantic"],
                     semantic_weight=config.embedding_weight,
-                    sort_mode=sort_mode,
                 )
-                adjusted.append((scored["score"], repo))
-            pre = sorted(adjusted + pre[pool_n:], key=lambda pair: pair[0], reverse=True)
+                adjusted.append((repo, scored))
+            pre = sorted(
+                adjusted + pre[pool_n:],
+                key=lambda pair: sort_key_for_repo(pair[0], pair[1]["relevance_score"], pre_mode),
+            )
             semantic_used = True
         except Exception as exc:
             warnings.append(f"语义召回失败（继续用关键词）：{exc}")
-    top_repos = [repo for _, repo in pre[: config.readme_top]]
+    top_repos = [repo for repo, _ in pre[: config.readme_top]]
 
     # 并发抓 README（raw.githubusercontent.com 不占 API 配额）
     readme_map: dict[str, str] = {}
@@ -240,7 +259,6 @@ def run_search(
             rrf_norm=repo.get("rrf_norm", 0.0),
             semantic=repo.get("semantic"),
             semantic_weight=config.embedding_weight,
-            sort_mode=sort_mode,
         )
         reasons = list(scored["reasons"])
         if len(repo["lanes"]) > 1:
@@ -264,8 +282,6 @@ def run_search(
                 "rrf_norm": repo.get("rrf_norm", 0.0),
                 "semantic_score": scored["semantic_score"],
                 "relevance_score": scored["relevance_score"],
-                "rule_score": scored["score"],
-                "score": scored["score"],
                 "dimensions": scored["dimensions"],
                 "flags": scored["flags"],
                 "verdict": scored["verdict"],
@@ -277,11 +293,13 @@ def run_search(
                 "ai": None,
             }
         )
-    full_results.sort(key=lambda item: item["score"], reverse=True)
+    full_results.sort(
+        key=lambda item: sort_key_for_repo(item, item["relevance_score"], pre_mode)
+    )
 
-    # AI 验收：只送前 20 个；失败不影响规则结果
+    # AI 验收只在「AI 推荐」排序里运行；其它排序不受 AI 影响
     ai_used = False
-    if llm is not None and full_results:
+    if effective_sort == "ai" and llm is not None and full_results:
         finalists = full_results[:20]
         try:
             items = llm.rerank(query, profile, finalists)
@@ -317,18 +335,25 @@ def run_search(
                     "evidence": evidence,
                     "evidence_verified": evidence_verified,
                 }
-                rule = result["rule_score"]
-                if verdict == "reject":
-                    result["score"] = round(min(rule, ai_score) * 0.5, 1)
-                else:
-                    result["score"] = round(0.5 * rule + 0.5 * ai_score, 1)
-            full_results.sort(key=lambda item: item["score"], reverse=True)
-            ai_used = True
+            evaluated_count = sum(1 for result in finalists if result.get("ai"))
+            if evaluated_count == 0:
+                ai_used = False
+                effective_sort = "relevance"
+                warnings.append("模型验收没有返回有效结果，已按相关度排序。")
+            else:
+                ai_used = True
+                missing_count = len(finalists) - evaluated_count
+                if missing_count:
+                    warnings.append(
+                        f"AI 验收只返回了 {evaluated_count}/{len(finalists)} 个候选，未覆盖的按相关度排在后面。"
+                    )
         except Exception as exc:
-            warnings.append(f"模型验收失败，保留规则排序：{exc}")
+            effective_sort = "relevance"
+            warnings.append(f"模型验收失败，已按相关度排序：{exc}")
 
+    ordered = sort_results(full_results, effective_sort)
     final: list[dict] = []
-    for rank, result in enumerate(full_results[:20], start=1):
+    for rank, result in enumerate(ordered[:20], start=1):
         result.pop("readme_text", None)
         result["rank"] = rank
         final.append(result)
@@ -341,8 +366,9 @@ def run_search(
         "readme_fetched": sum(1 for result in full_results if result["readme_found"]),
         "ai_used": ai_used,
         "embedding_used": semantic_used,
-        "sort_mode": sort_mode,
-        "sort_label": sort_label(sort_mode),
+        "sort_mode": effective_sort,
+        "sort_label": sort_label(effective_sort),
+        "sort_requested": requested_sort,
         "elapsed_ms": int((time.time() - started) * 1000),
     }
     result = {

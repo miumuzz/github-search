@@ -18,8 +18,9 @@ from .ranking import (
     freshness_score,
     match_score,
     normalize_sort_mode,
-    rank_score,
+    sort_key_for_repo,
     sort_label,
+    sort_results,
     verdict_for,
 )
 from .textutil import clean_readme, extract_evidence, readme_excerpt, term_in_text
@@ -191,7 +192,6 @@ def _similarity(
     rrf_norm: float,
     terms: list[tuple[str, float]],
     seed_topics: set[str],
-    sort_mode: str = "balanced",
 ) -> dict:
     repo_topics = {str(t).lower() for t in (repo.get("topics") or [])}
     overlap = sorted(seed_topics & repo_topics)
@@ -227,10 +227,6 @@ def _similarity(
         "popularity": round(popularity, 1),
         "rrf": round(max(0.0, min(1.0, rrf_norm)) * 100, 1),
     }
-    score = rank_score(dimensions, sort_mode)
-    if repo.get("archived"):
-        score *= 0.6
-    score = max(0.0, min(100.0, score))
 
     pushed_days = _days_since(repo.get("pushed_at") or "")
     created_days = _days_since(repo.get("created_at") or "")
@@ -302,9 +298,7 @@ def _similarity(
                 break
 
     return {
-        "score": round(score, 1),
         "relevance_score": round(relevance, 1),
-        "sort_mode": normalize_sort_mode(sort_mode),
         "rrf_norm": round(max(0.0, min(1.0, rrf_norm)), 3),
         "dimensions": dimensions,
         "flags": flags,
@@ -317,13 +311,17 @@ def _similarity(
 def run_similar(
     seed_value: str,
     config: Config | None = None,
-    sort_mode: str = "balanced",
+    sort_mode: str = "relevance",
 ) -> dict:
     config = config or Config.from_env()
-    sort_mode = normalize_sort_mode(sort_mode)
+    requested_sort = normalize_sort_mode(sort_mode)
     started = time.time()
     seed_name = parse_seed(seed_value)
     warnings: list[str] = []
+    effective_sort = requested_sort
+    if requested_sort == "ai":
+        effective_sort = "relevance"
+        warnings.append("以仓找仓不使用 AI 推荐排序；已按相关度排序。")
     cache = Cache(config.data_dir / "cache.db")
     gh = GitHubClient(config, cache)
 
@@ -385,20 +383,21 @@ def run_similar(
                 "queries_run": searches_run,
                 "candidates": 0,
                 "readme_fetched": 0,
-                "sort_mode": sort_mode,
-                "sort_label": sort_label(sort_mode),
+                "sort_mode": effective_sort,
+                "sort_label": sort_label(effective_sort),
+                "sort_requested": requested_sort,
                 "elapsed_ms": int((time.time() - started) * 1000),
             },
         }
 
-    pre: list[tuple[float, dict]] = []
+    pre: list[tuple[dict, dict]] = []
     for repo in candidates.values():
         scored = _similarity(
-            seed, repo, "", False, repo.get("rrf_norm", 0.0), terms, seed_topics, sort_mode
+            seed, repo, "", False, repo.get("rrf_norm", 0.0), terms, seed_topics
         )
-        pre.append((scored["score"], repo))
-    pre.sort(key=lambda pair: pair[0], reverse=True)
-    top_repos = [repo for _, repo in pre[: config.readme_top]]
+        pre.append((repo, scored))
+    pre.sort(key=lambda pair: sort_key_for_repo(pair[0], pair[1]["relevance_score"], effective_sort))
+    top_repos = [repo for repo, _ in pre[: config.readme_top]]
 
     readme_map: dict[str, str] = {}
 
@@ -429,7 +428,6 @@ def run_similar(
             repo.get("rrf_norm", 0.0),
             terms,
             seed_topics,
-            sort_mode,
         )
         full_results.append(
             {
@@ -449,8 +447,6 @@ def run_similar(
                 "lanes": repo["lanes"],
                 "rrf_norm": repo.get("rrf_norm", 0.0),
                 "relevance_score": scored["relevance_score"],
-                "rule_score": scored["score"],
-                "score": scored["score"],
                 "dimensions": scored["dimensions"],
                 "flags": scored["flags"],
                 "verdict": scored["verdict"],
@@ -461,10 +457,10 @@ def run_similar(
                 "ai": None,
             }
         )
-    full_results.sort(key=lambda item: item["score"], reverse=True)
+    ordered = sort_results(full_results, effective_sort)
 
     final: list[dict] = []
-    for rank, result in enumerate(full_results[:20], start=1):
+    for rank, result in enumerate(ordered[:20], start=1):
         result["rank"] = rank
         final.append(result)
 
@@ -474,8 +470,9 @@ def run_similar(
         "queries_run": searches_run,
         "candidates": len(candidates),
         "readme_fetched": sum(1 for result in full_results if result["readme_found"]),
-        "sort_mode": sort_mode,
-        "sort_label": sort_label(sort_mode),
+        "sort_mode": effective_sort,
+        "sort_label": sort_label(effective_sort),
+        "sort_requested": requested_sort,
         "elapsed_ms": int((time.time() - started) * 1000),
     }
     return {

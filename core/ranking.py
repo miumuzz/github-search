@@ -5,58 +5,22 @@ from datetime import datetime, timezone
 
 from .textutil import extract_evidence, term_in_text
 
-DEFAULT_SORT_MODE = "balanced"
-# 排序模式只改变“综合排序分”的权重；相关性（relevance）本身始终是纯匹配分。
+DEFAULT_SORT_MODE = "relevance"
+# 只有四种排序，互不混合：AI 只在 AI 推荐里参与排序，其他三种只看单一指标。
 SORT_MODES = {
-    "balanced": {
-        "label": "综合排序",
-        "weights": {
-            "relevance": 0.55,
-            "freshness": 0.12,
-            "docs": 0.08,
-            "license": 0.08,
-            "popularity": 0.10,
-            "rrf": 0.07,
-        },
-    },
-    "relevance": {
-        "label": "相关度最高",
-        "weights": {
-            "relevance": 0.82,
-            "freshness": 0.05,
-            "docs": 0.04,
-            "license": 0.04,
-            "popularity": 0.0,
-            "rrf": 0.05,
-        },
-    },
-    "stars": {
-        "label": "Star 加权",
-        "weights": {
-            "relevance": 0.40,
-            "freshness": 0.08,
-            "docs": 0.05,
-            "license": 0.05,
-            "popularity": 0.35,
-            "rrf": 0.07,
-        },
-    },
-    "recent": {
-        "label": "最近更新优先",
-        "weights": {
-            "relevance": 0.40,
-            "freshness": 0.35,
-            "docs": 0.07,
-            "license": 0.06,
-            "popularity": 0.05,
-            "rrf": 0.07,
-        },
-    },
+    "ai": {"label": "AI 推荐"},
+    "relevance": {"label": "相关度"},
+    "stars": {"label": "Star 数"},
+    "updated": {"label": "更新时间"},
 }
+# 兼容旧请求/旧 localStorage；不在 UI 中提供
+LEGACY_SORT_MODES = {"balanced": "relevance", "recent": "updated"}
 
 
 def normalize_sort_mode(value: str | None) -> str:
-    return value if value in SORT_MODES else DEFAULT_SORT_MODE
+    if value in SORT_MODES:
+        return value
+    return LEGACY_SORT_MODES.get(value, DEFAULT_SORT_MODE)
 
 
 def sort_label(value: str | None) -> str:
@@ -65,19 +29,6 @@ def sort_label(value: str | None) -> str:
 
 def sort_modes_payload() -> list[dict]:
     return [{"id": key, "label": entry["label"]} for key, entry in SORT_MODES.items()]
-
-
-def rank_score(dimensions: dict, sort_mode: str = DEFAULT_SORT_MODE) -> float:
-    """按所选排序模式的权重，把各维度合成 0..100 的排序分；缺失的维度不计入分母。"""
-    mode = SORT_MODES[normalize_sort_mode(sort_mode)]
-    total = 0.0
-    weight_sum = 0.0
-    for key, weight in mode["weights"].items():
-        if weight <= 0 or key not in dimensions:
-            continue
-        total += float(dimensions[key]) * weight
-        weight_sum += weight
-    return (total / weight_sum) if weight_sum else 0.0
 
 
 def build_terms(profile: dict) -> list[tuple[str, float]]:
@@ -141,6 +92,65 @@ def _days_since(value: str) -> int | None:
     return (datetime.now(timezone.utc) - dt).days
 
 
+def _sort_key(relevance: float, stars: int, pushed_at: str, full_name: str, sort_mode: str) -> tuple:
+    """每个排序只看自己的主指标；用仓库名做稳定的并列项，不混入 AI。"""
+    name = full_name or ""
+    mode = normalize_sort_mode(sort_mode)
+    if mode == "stars":
+        return (-int(stars or 0), name)
+    if mode == "updated":
+        dt = _parse_date(pushed_at or "")
+        return (-(dt.timestamp() if dt else 0.0), name)
+    return (-float(relevance or 0), name)
+
+
+def sort_key_for_repo(repo: dict, relevance_score: float, sort_mode: str) -> tuple:
+    return _sort_key(
+        relevance_score,
+        repo.get("stars", 0),
+        repo.get("pushed_at") or "",
+        repo.get("full_name") or "",
+        sort_mode,
+    )
+
+
+def sort_results(results: list[dict], sort_mode: str) -> list[dict]:
+    """最终排序。AI 只影响 AI 推荐；没有 AI 结果时排在有 AI 结果的后面。"""
+    mode = normalize_sort_mode(sort_mode)
+    if mode != "ai":
+        return sorted(
+            results,
+            key=lambda item: _sort_key(
+                item.get("relevance_score") or 0,
+                item.get("stars", 0),
+                item.get("pushed_at") or "",
+                item.get("full_name") or "",
+                mode,
+            ),
+        )
+    verdict_rank = {"match": 3, "maybe": 2, "reject": 1}
+    evaluated = [item for item in results if item.get("ai")]
+    unevaluated = [item for item in results if not item.get("ai")]
+    evaluated.sort(
+        key=lambda item: (
+            -verdict_rank.get(str(item["ai"].get("verdict") or "").lower(), 0),
+            -float(item["ai"].get("score") or 0),
+            -float(item.get("relevance_score") or 0),
+            item.get("full_name") or "",
+        )
+    )
+    unevaluated.sort(
+        key=lambda item: _sort_key(
+            item.get("relevance_score") or 0,
+            item.get("stars", 0),
+            item.get("pushed_at") or "",
+            item.get("full_name") or "",
+            "relevance",
+        )
+    )
+    return evaluated + unevaluated
+
+
 def freshness_score(repo: dict) -> float:
     if repo.get("archived"):
         return 0.0
@@ -182,7 +192,6 @@ def score_repo(
     rrf_norm: float = 0.0,
     semantic: float | None = None,
     semantic_weight: float = 0.15,
-    sort_mode: str = DEFAULT_SORT_MODE,
 ) -> dict:
     terms = build_terms(profile)
     match = match_score(terms, repo, readme)
@@ -206,13 +215,6 @@ def score_repo(
     }
     if semantic is not None:
         dimensions["semantic"] = round(max(0.0, min(100.0, float(semantic))), 1)
-    score = rank_score(dimensions, sort_mode)
-    if repo.get("archived"):
-        score *= 0.6
-    if license_required(profile) and not repo.get("license"):
-        score *= 0.8
-    score = max(0.0, min(100.0, score))
-    mode = normalize_sort_mode(sort_mode)
 
     pushed_days = _days_since(repo.get("pushed_at") or "")
     created_days = _days_since(repo.get("created_at") or "")
@@ -254,7 +256,6 @@ def score_repo(
     if semantic is not None:
         reasons.append(f"语义相似度：{max(0.0, min(100.0, float(semantic))):.0f}")
     return {
-        "score": round(score, 1),
         "relevance_score": round(relevance, 1),
         "match_score": round(match, 1),
         "freshness_score": round(fresh, 1),
@@ -262,7 +263,6 @@ def score_repo(
         "docs_score": round(docs, 1),
         "popularity_score": round(popularity, 1),
         "semantic_score": round(semantic, 1) if semantic is not None else None,
-        "sort_mode": mode,
         "rrf_norm": round(max(0.0, min(1.0, rrf_norm)), 3),
         "dimensions": dimensions,
         "flags": flags,

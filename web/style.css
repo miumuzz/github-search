@@ -432,11 +432,6 @@ details.profile summary { cursor: pointer; color: var(--muted); }
   padding: 1px 7px;
 }
 
-.dims span.sort-score {
-  background: var(--accent-soft);
-  color: var(--accent);
-  font-weight: 600;
-}
 
 .seed-box {
   margin-top: 10px;
@@ -913,7 +908,6 @@ html[data-theme="dark"] .meta span.archived { background: var(--bad-bg); color: 
 html[data-theme="dark"] .meta span.nolicense { background: var(--warn-bg); color: var(--warn-ink); }
 
 html[data-theme="dark"] .dims span { background: #1f2937; color: #b1bac4; }
-html[data-theme="dark"] .dims span.sort-score { background: var(--accent-soft); color: var(--accent); }
 
 html[data-theme="dark"] .seed-box { background: #111a25; color: #c9d1d9; }
 

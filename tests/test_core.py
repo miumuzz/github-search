@@ -17,9 +17,9 @@ from core.models import ModelListError, list_models, models_endpoint
 from core.query import add_extra_keywords, build_lanes, rule_profile, sanitize_profile
 from core.ranking import (
     normalize_sort_mode,
-    rank_score,
     score_repo,
     sort_modes_payload,
+    sort_results,
 )
 from core.search import run_search
 from core.similar import parse_seed, run_similar
@@ -176,16 +176,18 @@ class RankingTests(unittest.TestCase):
         bad = make_repo("acme/database", "A database manager", stars=50000, license_name="")
         good_score = score_repo(profile, good, readme="这是一个开源音乐播放器", readme_found=True)
         bad_score = score_repo(profile, bad, readme="This is a database tool", readme_found=True)
-        self.assertGreater(good_score["score"], bad_score["score"])
+        self.assertGreater(good_score["relevance_score"], bad_score["relevance_score"])
         self.assertTrue(good_score["evidence"])
 
-    def test_no_license_penalized_for_open_source(self):
+    def test_no_license_flagged_for_open_source(self):
         profile = rule_profile("开源音乐播放器")
         repo = make_repo("acme/music-player", "music player", stars=10)
         with_license = score_repo(profile, repo)
         no_license_repo = dict(repo, license="")
         without_license = score_repo(profile, no_license_repo)
-        self.assertLess(without_license["score"], with_license["score"])
+        self.assertEqual(with_license["relevance_score"], without_license["relevance_score"])
+        self.assertIn("无开源许可证", without_license["flags"])
+        self.assertIn("没有开源许可证", " ".join(without_license["reasons"]))
 
     def test_transparency_fields(self):
         profile = rule_profile("开源免费音乐播放器")
@@ -202,11 +204,11 @@ class RankingTests(unittest.TestCase):
         self.assertIn("rrf", scored["dimensions"])
         self.assertIn("relevance", scored["dimensions"])
         self.assertIn("relevance_score", scored)
-        self.assertEqual(scored["sort_mode"], "balanced")
         self.assertIsNone(scored["semantic_score"])
         self.assertIn("verdict", scored)
         self.assertIn("仓库不足 30 天", scored["flags"])
         self.assertNotIn("content_score", scored)
+        self.assertNotIn("score", scored)
 
     def test_semantic_increases_relevance(self):
         profile = rule_profile("开源音乐播放器")
@@ -223,31 +225,32 @@ class RankingTests(unittest.TestCase):
         self.assertGreater(semantic["relevance_score"], plain["relevance_score"])
         self.assertIn("semantic", semantic["dimensions"])
 
-    def test_sort_modes_shift_weight(self):
-        quality_repo = {
-            "relevance": 80,
-            "freshness": 50,
-            "docs": 50,
-            "license": 50,
-            "popularity": 0,
-            "rrf": 50,
-        }
-        star_repo = {
-            "relevance": 40,
-            "freshness": 50,
-            "docs": 50,
-            "license": 50,
-            "popularity": 100,
-            "rrf": 50,
-        }
-        self.assertGreater(
-            rank_score(quality_repo, "balanced"), rank_score(star_repo, "balanced")
+    def test_four_sorts_are_independent(self):
+        results = [
+            {"full_name": "a/repo-a", "relevance_score": 80, "stars": 10,
+             "pushed_at": "2025-01-01T00:00:00Z", "ai": None},
+            {"full_name": "b/repo-b", "relevance_score": 40, "stars": 1000,
+             "pushed_at": "2026-01-01T00:00:00Z",
+             "ai": {"score": 90, "verdict": "match"}},
+            {"full_name": "c/repo-c", "relevance_score": 60, "stars": 500,
+             "pushed_at": "2024-01-01T00:00:00Z",
+             "ai": {"score": 80, "verdict": "maybe"}},
+        ]
+
+        def names(mode):
+            return [item["full_name"] for item in sort_results(results, mode)]
+
+        self.assertEqual(names("relevance"), ["a/repo-a", "c/repo-c", "b/repo-b"])
+        self.assertEqual(names("stars"), ["b/repo-b", "c/repo-c", "a/repo-a"])
+        self.assertEqual(names("updated"), ["b/repo-b", "a/repo-a", "c/repo-c"])
+        self.assertEqual(names("ai"), ["b/repo-b", "c/repo-c", "a/repo-a"])
+        self.assertEqual(
+            [mode["id"] for mode in sort_modes_payload()],
+            ["ai", "relevance", "stars", "updated"],
         )
-        self.assertGreater(
-            rank_score(star_repo, "stars"), rank_score(quality_repo, "stars")
-        )
-        self.assertEqual(normalize_sort_mode("bogus"), "balanced")
-        self.assertIn("stars", [mode["id"] for mode in sort_modes_payload()])
+        self.assertEqual(normalize_sort_mode("balanced"), "relevance")
+        self.assertEqual(normalize_sort_mode("recent"), "updated")
+        self.assertEqual(normalize_sort_mode("bogus"), "relevance")
 
 
 class LlmTests(unittest.TestCase):
@@ -540,6 +543,30 @@ class FakeGitHub:
         return "# database\nA database GUI tool.\n"
 
 
+class FakeLLM:
+    configured = True
+    rerank_calls = 0
+
+    def __init__(self, config):
+        pass
+
+    def build_profile(self, query):
+        return rule_profile(query)
+
+    def rerank(self, query, profile, candidates):
+        FakeLLM.rerank_calls += 1
+        return [
+            {
+                "id": candidate["full_name"],
+                "score": 95 if candidate["full_name"] == "acme/database-gui" else 10,
+                "verdict": "match" if candidate["full_name"] == "acme/database-gui" else "reject",
+                "reason": "test",
+                "evidence": "",
+            }
+            for candidate in candidates
+        ]
+
+
 class PipelineTests(unittest.TestCase):
     def test_pipeline_with_fake_github(self):
         with temp_dir() as tmp:
@@ -561,13 +588,52 @@ class PipelineTests(unittest.TestCase):
         self.assertTrue(result["stats"]["readme_fetched"] >= 1)
         self.assertTrue(any("已关闭 AI" in w for w in result["warnings"]))
         self.assertTrue(result["profile"]["github_queries"])
-        self.assertEqual(result["stats"]["sort_mode"], "balanced")
+        self.assertEqual(result["stats"]["sort_mode"], "relevance")
         self.assertIn("sort_label", result["stats"])
         self.assertIn("relevance_score", result["results"][0])
 
     def test_empty_query(self):
         with self.assertRaises(ValueError):
             run_search("", Config())
+
+    def test_ai_only_in_ai_sort(self):
+        with temp_dir() as tmp:
+            cfg = Config(
+                data_dir=Path(tmp),
+                max_queries=1,
+                max_lanes=1,
+                per_query=5,
+                readme_top=5,
+                search_delay_anon=0,
+                search_delay_auth=0,
+                llm_base_url="https://llm.example/v1",
+                llm_api_key="k",
+                llm_model="m",
+            )
+
+            def run(mode):
+                FakeLLM.rerank_calls = 0
+                with mock.patch("core.search.GitHubClient", FakeGitHub), mock.patch(
+                    "core.search.LLMClient", FakeLLM
+                ):
+                    return run_search("开源免费音乐播放器", cfg, use_ai=True, sort_mode=mode)
+
+            relevance = run("relevance")
+            self.assertEqual(relevance["results"][0]["full_name"], "acme/music-player")
+            self.assertFalse(relevance["stats"]["ai_used"])
+            self.assertTrue(all(item.get("ai") is None for item in relevance["results"]))
+            self.assertEqual(FakeLLM.rerank_calls, 0)
+
+            stars = run("stars")
+            self.assertEqual(stars["results"][0]["full_name"], "acme/database-gui")
+            self.assertFalse(stars["stats"]["ai_used"])
+            self.assertEqual(FakeLLM.rerank_calls, 0)
+
+            ai = run("ai")
+            self.assertEqual(ai["results"][0]["full_name"], "acme/database-gui")
+            self.assertTrue(ai["stats"]["ai_used"])
+            self.assertEqual(ai["results"][0]["ai"]["verdict"], "match")
+            self.assertEqual(FakeLLM.rerank_calls, 1)
 
     def test_pipeline_with_fake_embeddings(self):
         with temp_dir() as tmp:
@@ -623,7 +689,7 @@ class SimilarTests(unittest.TestCase):
         self.assertIn("dimensions", result["results"][0])
         self.assertIn("topic", result["results"][0]["dimensions"])
         self.assertIn("relevance", result["results"][0]["dimensions"])
-        self.assertEqual(result["stats"]["sort_mode"], "balanced")
+        self.assertEqual(result["stats"]["sort_mode"], "relevance")
         self.assertTrue(result["stats"]["lanes"])
         self.assertTrue(all(lane["query"] for lane in result["stats"]["lanes"]))
 
