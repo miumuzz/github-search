@@ -1,0 +1,33 @@
+{
+  "description": "第一批评测集（草稿）。锚点来自用户查询与外部检索，未经完整人工核验；只用于观察召回变化，不是正式基准。",
+  "k": [10, 20],
+  "queries": [
+    {
+      "id": "q1",
+      "query": "开源免费的音乐播放器",
+      "anchors": [
+        "strawberrymusicplayer/strawberry",
+        "audacious-media-player/audacious",
+        "navidrome/navidrome",
+        "clementine-player/Clementine"
+      ],
+      "notes": "具体需求 + 隐含开源许可证；锚点为常见开源音乐播放器/服务端。"
+    },
+    {
+      "id": "q2",
+      "query": "GitHub 上有没有人做过这种检索项目",
+      "anchors": [
+        "will702/find-repo",
+        "Panther114/RepoRadar",
+        "JetBrains-Research/sosed",
+        "Microck/gitquarry",
+        "Codevetter/starboard",
+        "RepoAnalysis/RepoSnipy",
+        "zamalali/DeepGit",
+        "UsonTong/xists",
+        "josifb/whichlib"
+      ],
+      "notes": "抽象需求 / 跨语言；锚点来自 web_search 找到的直接同类项目（find-repo、RepoRadar 等），未计入 Star 管理类相邻项目。"
+    }
+  ]
+}

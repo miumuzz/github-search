@@ -1,0 +1,359 @@
+{
+  "generated_at": "2026-12-18T20:26:43",
+  "use_ai": false,
+  "llm_configured": true,
+  "sort_mode": "recent",
+  "queries": [
+    {
+      "id": "q1",
+      "query": "开源免费的音乐播放器",
+      "anchor_count": 4,
+      "recall_at": {
+        "10": 0.0,
+        "20": 0.25
+      },
+      "mrr": 0.067,
+      "first_anchor_rank": 15,
+      "anchor_ranks": {
+        "strawberrymusicplayer/strawberry": null,
+        "audacious-media-player/audacious": null,
+        "navidrome/navidrome": null,
+        "clementine-player/clementine": 15
+      },
+      "top20": [
+        {
+          "rank": 1,
+          "full_name": "algerkong/AlgerMusicPlayer",
+          "score": 88.0
+        },
+        {
+          "rank": 2,
+          "full_name": "chthollyphile/folia-major",
+          "score": 86.8
+        },
+        {
+          "rank": 3,
+          "full_name": "maotoumao/MusicFree",
+          "score": 86.3
+        },
+        {
+          "rank": 4,
+          "full_name": "maotoumao/MusicFreeDesktop",
+          "score": 86.3
+        },
+        {
+          "rank": 5,
+          "full_name": "lyswhut/lx-music-desktop",
+          "score": 85.4
+        },
+        {
+          "rank": 6,
+          "full_name": "lyswhut/lx-music-mobile",
+          "score": 84.9
+        },
+        {
+          "rank": 7,
+          "full_name": "hoowhoami/EchoMusic",
+          "score": 84.0
+        },
+        {
+          "rank": 8,
+          "full_name": "lovegaoshi/azusa-player-mobile",
+          "score": 82.5
+        },
+        {
+          "rank": 9,
+          "full_name": "wood3n/biu",
+          "score": 81.4
+        },
+        {
+          "rank": 10,
+          "full_name": "zzyoxml/md3Music",
+          "score": 80.8
+        },
+        {
+          "rank": 11,
+          "full_name": "qier222/YesPlayMusic",
+          "score": 80.2
+        },
+        {
+          "rank": 12,
+          "full_name": "pear-devs/pear-desktop",
+          "score": 79.9
+        },
+        {
+          "rank": 13,
+          "full_name": "nukeop/nuclear",
+          "score": 79.5
+        },
+        {
+          "rank": 14,
+          "full_name": "realidkroo/Mochy-Music",
+          "score": 78.3
+        },
+        {
+          "rank": 15,
+          "full_name": "clementine-player/Clementine",
+          "score": 77.8
+        },
+        {
+          "rank": 16,
+          "full_name": "aome510/spotify-player",
+          "score": 77.2
+        },
+        {
+          "rank": 17,
+          "full_name": "koel/koel",
+          "score": 77.0
+        },
+        {
+          "rank": 18,
+          "full_name": "team-spotube/spotube",
+          "score": 76.8
+        },
+        {
+          "rank": 19,
+          "full_name": "jeffvli/feishin",
+          "score": 76.7
+        },
+        {
+          "rank": 20,
+          "full_name": "crmne/spotifast",
+          "score": 76.6
+        }
+      ],
+      "warnings": [
+        "已关闭 AI：只使用规则查询与规则排序。"
+      ],
+      "stats": {
+        "queries": [
+          "music player",
+          "音乐播放器",
+          "music player in:name,description,readme",
+          "music player · 按 star",
+          "topic:music-player · 按 star",
+          "topic:music · 按 star"
+        ],
+        "lanes": [
+          {
+            "label": "music player",
+            "query": "music player",
+            "sort": null
+          },
+          {
+            "label": "音乐播放器",
+            "query": "音乐播放器",
+            "sort": null
+          },
+          {
+            "label": "music player in:name,description,readme",
+            "query": "music player in:name,description,readme",
+            "sort": null
+          },
+          {
+            "label": "music player · 按 star",
+            "query": "music player",
+            "sort": "stars"
+          },
+          {
+            "label": "topic:music-player · 按 star",
+            "query": "topic:music-player",
+            "sort": "stars"
+          },
+          {
+            "label": "topic:music · 按 star",
+            "query": "topic:music",
+            "sort": "stars"
+          }
+        ],
+        "queries_run": 6,
+        "candidates": 118,
+        "readme_fetched": 20,
+        "ai_used": false,
+        "embedding_used": false,
+        "sort_mode": "recent",
+        "sort_label": "最近更新优先",
+        "elapsed_ms": 75
+      },
+      "elapsed_s": 0.1
+    },
+    {
+      "id": "q2",
+      "query": "GitHub 上有没有人做过这种检索项目",
+      "anchor_count": 9,
+      "recall_at": {
+        "10": 0.0,
+        "20": 0.0
+      },
+      "mrr": 0.0,
+      "first_anchor_rank": null,
+      "anchor_ranks": {
+        "will702/find-repo": null,
+        "panther114/reporadar": null,
+        "jetbrains-research/sosed": null,
+        "microck/gitquarry": null,
+        "codevetter/starboard": null,
+        "repoanalysis/reposnipy": null,
+        "zamalali/deepgit": null,
+        "usontong/xists": null,
+        "josifb/whichlib": null
+      },
+      "top20": [
+        {
+          "rank": 1,
+          "full_name": "xingranya/GitHub-Stars-AI-Tools",
+          "score": 82.4
+        },
+        {
+          "rank": 2,
+          "full_name": "infokiller/web-search-navigator",
+          "score": 79.3
+        },
+        {
+          "rank": 3,
+          "full_name": "PHP-CMSIG/search",
+          "score": 79.0
+        },
+        {
+          "rank": 4,
+          "full_name": "XXiaer/source-first",
+          "score": 79.0
+        },
+        {
+          "rank": 5,
+          "full_name": "Panniantong/Agent-Reach",
+          "score": 78.0
+        },
+        {
+          "rank": 6,
+          "full_name": "azu/github-search-rss",
+          "score": 78.0
+        },
+        {
+          "rank": 7,
+          "full_name": "zhao326195/github-chinese-search",
+          "score": 77.4
+        },
+        {
+          "rank": 8,
+          "full_name": "AmintaCCCP/GithubStarsManager",
+          "score": 76.9
+        },
+        {
+          "rank": 9,
+          "full_name": "pipeshub-ai/pipeshub-ai",
+          "score": 75.1
+        },
+        {
+          "rank": 10,
+          "full_name": "jhlee0409/omnilogue",
+          "score": 74.7
+        },
+        {
+          "rank": 11,
+          "full_name": "px0-ai/px0",
+          "score": 74.5
+        },
+        {
+          "rank": 12,
+          "full_name": "0xMarcio/pocindex",
+          "score": 74.4
+        },
+        {
+          "rank": 13,
+          "full_name": "justrach/codedb",
+          "score": 74.3
+        },
+        {
+          "rank": 14,
+          "full_name": "teamtnt/laravel-scout-tntsearch-driver",
+          "score": 74.1
+        },
+        {
+          "rank": 15,
+          "full_name": "spences10/mcp-omnisearch",
+          "score": 73.9
+        },
+        {
+          "rank": 16,
+          "full_name": "duolingo/metasearch",
+          "score": 73.6
+        },
+        {
+          "rank": 17,
+          "full_name": "Amey-Thakur/GITHUB-TRICKS",
+          "score": 73.5
+        },
+        {
+          "rank": 18,
+          "full_name": "techgaun/github-dorks",
+          "score": 73.3
+        },
+        {
+          "rank": 19,
+          "full_name": "hoc081098/GithubSearchKMM-Compose-SwiftUI",
+          "score": 73.3
+        },
+        {
+          "rank": 20,
+          "full_name": "HackUnderway/SearchPhone",
+          "score": 72.9
+        }
+      ],
+      "warnings": [
+        "已关闭 AI：只使用规则查询与规则排序。"
+      ],
+      "stats": {
+        "queries": [
+          "github search",
+          "github 检索",
+          "github search in:name,description,readme",
+          "github search · 按 star",
+          "topic:github-search · 按 star",
+          "github 检索 · in:readme"
+        ],
+        "lanes": [
+          {
+            "label": "github search",
+            "query": "github search",
+            "sort": null
+          },
+          {
+            "label": "github 检索",
+            "query": "github 检索",
+            "sort": null
+          },
+          {
+            "label": "github search in:name,description,readme",
+            "query": "github search in:name,description,readme",
+            "sort": null
+          },
+          {
+            "label": "github search · 按 star",
+            "query": "github search",
+            "sort": "stars"
+          },
+          {
+            "label": "topic:github-search · 按 star",
+            "query": "topic:github-search",
+            "sort": "stars"
+          },
+          {
+            "label": "github 检索 · in:readme",
+            "query": "github 检索 in:readme",
+            "sort": null
+          }
+        ],
+        "queries_run": 6,
+        "candidates": 164,
+        "readme_fetched": 20,
+        "ai_used": false,
+        "embedding_used": false,
+        "sort_mode": "recent",
+        "sort_label": "最近更新优先",
+        "elapsed_ms": 2175
+      },
+      "elapsed_s": 2.2
+    }
+  ]
+}

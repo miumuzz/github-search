@@ -1,0 +1,48 @@
+# 媒体素材
+*.png
+*.jpg
+*.jpeg
+*.gif
+*.webp
+*.bmp
+*.ico
+*.mp3
+*.wav
+*.flac
+*.m4a
+*.aac
+*.mp4
+*.mov
+*.avi
+*.mkv
+*.webm
+# 素材目录
+media/
+assets/media/
+# 其他大文件
+*.zip
+*.7z
+*.exe
+*.iso
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+build/
+dist/
+
+# 本地数据与密钥（不提交；示例文件除外）
+.env
+.env.*
+!.env.example
+data/
+tests/_tmp_*/
+*.db
+*.sqlite
+*.sqlite3

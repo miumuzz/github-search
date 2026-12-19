@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GitHub 精准检索</title>
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('github_search_theme');
+        var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        document.documentElement.setAttribute('data-theme', saved || (prefersDark ? 'dark' : 'light'));
+      } catch (err) {}
+    })();
+  </script>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header>
+    <div class="header-top">
+      <div>
+        <h1>GitHub 精准检索</h1>
+        <p class="sub">用一句话说需求，找回能力对口、但不一定叫那个名字的仓库。</p>
+      </div>
+      <div class="header-actions">
+        <button id="theme-toggle" class="settings-btn theme-btn" type="button" title="切换到暗夜模式">🌙 暗夜模式</button>
+        <button id="settings-open" class="settings-btn" type="button" title="配置 AI、语义检索与 GitHub Token">⚙ 设置</button>
+      </div>
+    </div>
+    <div id="status" class="status">读取配置…</div>
+  </header>
+
+  <main>
+    <form id="search-form">
+      <textarea id="query" rows="2" placeholder="例如：找开源的免费音乐播放器" autocomplete="off" spellcheck="false"></textarea>
+      <div class="row">
+        <label class="check"><input type="checkbox" id="use-ai" checked> 用 AI 扩展查询与验收</label>
+        <label class="sort-control">排序
+          <select id="sort-mode" aria-label="排序方式">
+            <option value="balanced">综合排序</option>
+            <option value="relevance">相关度最高</option>
+            <option value="stars">Star 加权</option>
+            <option value="recent">最近更新优先</option>
+          </select>
+        </label>
+        <details class="extra">
+          <summary>补充关键词（可选）</summary>
+          <input id="extra" type="text" placeholder="逗号分隔，例如：music player, audio player">
+        </details>
+        <button id="submit" type="submit">检索</button>
+      </div>
+    </form>
+
+    <details class="similar-panel">
+      <summary>以仓找仓：给一个 owner/repo，找相似 / 替代项目</summary>
+      <div class="similar-row">
+        <input id="similar-repo" type="text" placeholder="例如：navidrome/navidrome 或 GitHub 仓库 URL" autocomplete="off" spellcheck="false">
+        <button id="similar-btn" type="button">找相似</button>
+      </div>
+      <div class="hint">用种子仓库的 topics、描述关键词和 README 提及来召回；会占用几次 GitHub 搜索配额。</div>
+    </details>
+
+    <div id="loading" class="loading hidden">
+      <span class="spinner"></span>
+      <span id="loading-text">检索中…</span>
+    </div>
+
+    <section id="summary" class="summary hidden"></section>
+    <section id="results"></section>
+  </main>
+
+  <footer>本地实验版 · 证据仅来自 README + GitHub 元数据；检索结果请点开仓库核对。</footer>
+
+  <div id="settings-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+    <div class="modal-backdrop" data-close-settings></div>
+    <div class="modal-panel">
+      <div class="modal-head">
+        <div>
+          <h2 id="settings-title">设置</h2>
+          <p class="modal-sub">AI 聊天、语义检索和 GitHub Token 都可以不填；不填仍能搜索。</p>
+        </div>
+        <button id="settings-close" class="icon-btn" type="button" aria-label="关闭">×</button>
+      </div>
+      <form id="settings-form">
+        <div class="settings-section">
+          <h3>AI 聊天模型</h3>
+          <p class="section-hint">用于理解需求、验收候选。不填则使用规则模式。</p>
+          <label class="field">
+            <span>接口地址（Base URL）</span>
+            <input id="llm-base" type="text" placeholder="例如 https://api.deepseek.com" autocomplete="off" spellcheck="false">
+          </label>
+          <label class="field">
+            <span>API Key</span>
+            <input id="llm-key" type="password" placeholder="粘贴 API Key；留空表示不修改" autocomplete="new-password">
+            <span id="llm-key-hint" class="field-hint">尚未设置</span>
+          </label>
+          <div class="field">
+            <span>模型名称</span>
+            <div class="model-input-row">
+              <input id="llm-model" type="text" placeholder="例如 deepseek-flash" autocomplete="off" spellcheck="false">
+              <button id="llm-fetch-models" class="btn-secondary btn-small" type="button">获取模型列表</button>
+            </div>
+            <select id="llm-model-select" class="model-select hidden" aria-label="从模型列表选择"></select>
+            <span id="llm-model-hint" class="field-hint">模型名会随服务商更新；可点「获取模型列表」按你的 key 查询可用模型。</span>
+          </div>
+          <div class="section-actions">
+            <button id="settings-clear" class="btn-ghost btn-small" type="button">清除聊天配置</button>
+          </div>
+        </div>
+
+        <div class="settings-section">
+          <h3>语义检索（Embedding）</h3>
+          <p class="section-hint">可选：让抽象需求、跨语言匹配更好；需要支持 <code>/embeddings</code> 的服务。不填模型名就不启用。Base URL / API Key 留空会复用上面的聊天模型配置。</p>
+          <label class="field">
+            <span>Embedding Base URL</span>
+            <input id="embedding-base" type="text" placeholder="留空则复用聊天模型的 Base URL" autocomplete="off" spellcheck="false">
+          </label>
+          <label class="field">
+            <span>Embedding API Key</span>
+            <input id="embedding-key" type="password" placeholder="留空则复用聊天模型的 API Key" autocomplete="new-password">
+            <span id="embedding-key-hint" class="field-hint">尚未设置</span>
+          </label>
+          <label class="field">
+            <span>Embedding 模型名</span>
+            <input id="embedding-model" type="text" placeholder="例如 text-embedding-3-small" autocomplete="off" spellcheck="false">
+            <span class="field-hint">例如 OpenAI: text-embedding-3-small；本地 Ollama: nomic-embed-text（以服务商为准）。</span>
+          </label>
+          <div class="section-actions">
+            <button id="settings-clear-embedding" class="btn-ghost btn-small" type="button">清除语义配置</button>
+          </div>
+        </div>
+
+        <div class="settings-section">
+          <h3>GitHub Token</h3>
+          <p class="section-hint">可选：提高 GitHub 搜索额度。匿名约 10 次/分钟；有 Token 约 30 次/分钟。不需要也能用。</p>
+          <label class="field">
+            <span>GitHub Token</span>
+            <input id="github-token" type="password" placeholder="粘贴 Token；留空不修改" autocomplete="new-password">
+            <span id="github-token-hint" class="field-hint">未设置（匿名限流）</span>
+          </label>
+          <div class="section-actions">
+            <button id="settings-clear-token" class="btn-ghost btn-small" type="button">清除 Token</button>
+          </div>
+        </div>
+
+        <div class="settings-note">
+          设置只保存在本机 <code>data/settings.json</code>；Key / Token 不会回显到页面。留空表示保留原值。
+        </div>
+        <div id="settings-error" class="banner error hidden"></div>
+        <div class="modal-actions">
+          <span class="spacer"></span>
+          <button id="settings-cancel" class="btn-secondary" type="button">取消</button>
+          <button id="settings-save" class="btn-primary" type="submit">保存设置</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

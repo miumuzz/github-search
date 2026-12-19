@@ -1,0 +1,2 @@
+# Windows 批处理保持 CRLF，避免双击时被行尾转换影响
+*.bat text eol=crlf

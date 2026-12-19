@@ -1,0 +1,282 @@
+{
+  "generated_at": "2026-12-15T12:46:06",
+  "use_ai": false,
+  "llm_configured": false,
+  "queries": [
+    {
+      "id": "q1",
+      "query": "开源免费的音乐播放器",
+      "anchor_count": 4,
+      "recall_at": {
+        "10": 0.25,
+        "20": 0.25
+      },
+      "mrr": 0.111,
+      "first_anchor_rank": 9,
+      "anchor_ranks": {
+        "strawberrymusicplayer/strawberry": null,
+        "audacious-media-player/audacious": null,
+        "navidrome/navidrome": null,
+        "clementine-player/clementine": 9
+      },
+      "top20": [
+        {
+          "rank": 1,
+          "full_name": "lovegaoshi/azusa-player-mobile",
+          "score": 78.4
+        },
+        {
+          "rank": 2,
+          "full_name": "maotoumao/MusicFree",
+          "score": 77.5
+        },
+        {
+          "rank": 3,
+          "full_name": "chthollyphile/folia-major",
+          "score": 77.2
+        },
+        {
+          "rank": 4,
+          "full_name": "maotoumao/MusicFreeDesktop",
+          "score": 77.0
+        },
+        {
+          "rank": 5,
+          "full_name": "hoowhoami/EchoMusic",
+          "score": 76.6
+        },
+        {
+          "rank": 6,
+          "full_name": "algerkong/AlgerMusicPlayer",
+          "score": 75.1
+        },
+        {
+          "rank": 7,
+          "full_name": "Sherlockouo/music",
+          "score": 73.6
+        },
+        {
+          "rank": 8,
+          "full_name": "realidkroo/Mochy-Music",
+          "score": 70.2
+        },
+        {
+          "rank": 9,
+          "full_name": "clementine-player/Clementine",
+          "score": 70.0
+        },
+        {
+          "rank": 10,
+          "full_name": "MissingCore/Music",
+          "score": 69.1
+        },
+        {
+          "rank": 11,
+          "full_name": "elementary/music",
+          "score": 68.4
+        },
+        {
+          "rank": 12,
+          "full_name": "MarshallOfSound/Google-Play-Music-Desktop-Player-UNOFFICIAL-",
+          "score": 67.2
+        },
+        {
+          "rank": 13,
+          "full_name": "qier222/YesPlayMusic",
+          "score": 66.5
+        },
+        {
+          "rank": 14,
+          "full_name": "pear-devs/pear-desktop",
+          "score": 66.5
+        },
+        {
+          "rank": 15,
+          "full_name": "iampawan/Flutter-Music-Player",
+          "score": 66.5
+        },
+        {
+          "rank": 16,
+          "full_name": "SimpleMobileTools/Simple-Music-Player",
+          "score": 66.4
+        },
+        {
+          "rank": 17,
+          "full_name": "nukeop/nuclear",
+          "score": 66.2
+        },
+        {
+          "rank": 18,
+          "full_name": "koel/koel",
+          "score": 66.2
+        },
+        {
+          "rank": 19,
+          "full_name": "jeffvli/feishin",
+          "score": 66.0
+        },
+        {
+          "rank": 20,
+          "full_name": "crmne/spotifast",
+          "score": 66.0
+        }
+      ],
+      "warnings": [
+        "已关闭 AI：只使用规则查询与规则排序。"
+      ],
+      "stats": {
+        "queries": [
+          "music player",
+          "的音乐播放器",
+          "music player in:name,description,readme"
+        ],
+        "queries_run": 3,
+        "candidates": 72,
+        "readme_fetched": 20,
+        "ai_used": false,
+        "elapsed_ms": 53
+      },
+      "elapsed_s": 0.1
+    },
+    {
+      "id": "q2",
+      "query": "GitHub 上有没有人做过这种检索项目",
+      "anchor_count": 9,
+      "recall_at": {
+        "10": 0.0,
+        "20": 0.0
+      },
+      "mrr": 0.0,
+      "first_anchor_rank": null,
+      "anchor_ranks": {
+        "will702/find-repo": null,
+        "panther114/reporadar": null,
+        "jetbrains-research/sosed": null,
+        "microck/gitquarry": null,
+        "codevetter/starboard": null,
+        "repoanalysis/reposnipy": null,
+        "zamalali/deepgit": null,
+        "usontong/xists": null,
+        "josifb/whichlib": null
+      },
+      "top20": [
+        {
+          "rank": 1,
+          "full_name": "xingranya/GitHub-Stars-AI-Tools",
+          "score": 77.2
+        },
+        {
+          "rank": 2,
+          "full_name": "azu/github-search-rss",
+          "score": 76.9
+        },
+        {
+          "rank": 3,
+          "full_name": "techgaun/github-dorks",
+          "score": 69.9
+        },
+        {
+          "rank": 4,
+          "full_name": "infokiller/web-search-navigator",
+          "score": 69.3
+        },
+        {
+          "rank": 5,
+          "full_name": "PHP-CMSIG/search",
+          "score": 68.9
+        },
+        {
+          "rank": 6,
+          "full_name": "Panniantong/Agent-Reach",
+          "score": 66.7
+        },
+        {
+          "rank": 7,
+          "full_name": "gwen001/github-search",
+          "score": 66.4
+        },
+        {
+          "rank": 8,
+          "full_name": "caiqianzhang/github-highstar",
+          "score": 66.1
+        },
+        {
+          "rank": 9,
+          "full_name": "AmintaCCCP/GithubStarsManager",
+          "score": 65.5
+        },
+        {
+          "rank": 10,
+          "full_name": "hoc081098/GithubSearchKMM-Compose-SwiftUI",
+          "score": 64.2
+        },
+        {
+          "rank": 11,
+          "full_name": "ScoopInstaller/scoopinstaller.github.io",
+          "score": 63.9
+        },
+        {
+          "rank": 12,
+          "full_name": "linyows/github-wiki-search",
+          "score": 62.4
+        },
+        {
+          "rank": 13,
+          "full_name": "HackUnderway/SearchPhone",
+          "score": 62.2
+        },
+        {
+          "rank": 14,
+          "full_name": "x6ud/pose-search",
+          "score": 60.9
+        },
+        {
+          "rank": 15,
+          "full_name": "lucsemassa/github_cves_search",
+          "score": 59.7
+        },
+        {
+          "rank": 16,
+          "full_name": "bradtraversy/github-finder",
+          "score": 58.9
+        },
+        {
+          "rank": 17,
+          "full_name": "facert/github_search",
+          "score": 57.6
+        },
+        {
+          "rank": 18,
+          "full_name": "microsoft/vscode-remote-repositories-github",
+          "score": 56.7
+        },
+        {
+          "rank": 19,
+          "full_name": "paipiange/nvzhuang",
+          "score": 56.5
+        },
+        {
+          "rank": 20,
+          "full_name": "ArjunSharda/Searchor",
+          "score": 56.2
+        }
+      ],
+      "warnings": [
+        "已关闭 AI：只使用规则查询与规则排序。"
+      ],
+      "stats": {
+        "queries": [
+          "github search",
+          "github 检索",
+          "github search in:name,description,readme"
+        ],
+        "queries_run": 3,
+        "candidates": 85,
+        "readme_fetched": 20,
+        "ai_used": false,
+        "elapsed_ms": 50
+      },
+      "elapsed_s": 0.1
+    }
+  ]
+}
